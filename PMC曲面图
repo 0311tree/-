@@ -1,0 +1,114 @@
+import numpy as np
+import matplotlib.pyplot as plt
+
+# 设置中文字体
+plt.rcParams['font.sans-serif'] = ['SimHei']
+plt.rcParams['axes.unicode_minus'] = False
+
+# F2（富县，PMC=0.927）
+data_f2 = np.array([
+    [1.00, 1.00, 0.67],
+    [1.00, 1.00, 1.00],
+    [1.00, 0.67, 1.00]
+])
+
+# Q2（千阳县，PMC=0.778）
+data_q2 = np.array([
+    [0.50, 0.33, 0.67],
+    [0.83, 1.00, 1.00],
+    [1.00, 0.67, 1.00]
+])
+
+# H2（汉阴县，PMC=0.751）
+data_h2 = np.array([
+    [0.75, 0.67, 0.67],
+    [0.67, 1.00, 1.00],
+    [0.67, 0.33, 1.00]
+])
+
+# 变量标签
+var_labels = np.array([
+    ['X1政策属性', 'X2政策时效', 'X3政策配套'],
+    ['X4政策内容', 'X5政策对象', 'X6政策工具'],
+    ['X7政策协同', 'X8实施保障', 'X9考核监督']
+])
+
+policies = [
+    (data_f2, '富县F2 (PMC=0.927)'),
+    (data_q2, '千阳Q2 (PMC=0.778)'),
+    (data_h2, '汉阴H2 (PMC=0.751)')
+]
+
+# 插值函数（自动处理scipy是否可用）
+def interpolate_surface(data, resolution=50):
+    try:
+        from scipy.interpolate import interp2d
+        x = np.array([0, 1, 2])
+        y = np.array([0, 1, 2])
+        xi = np.linspace(0, 2, resolution)
+        yi = np.linspace(0, 2, resolution)
+        Xi, Yi = np.meshgrid(xi, yi)
+        f = interp2d(x, y, data.T, kind='cubic')
+        Zi = f(xi, yi).T
+        print("使用cubic插值")
+        return Xi, Yi, Zi
+    except ImportError:
+        print("scipy不可用，使用numpy线性插值")
+        x = np.linspace(0, 2, 3)
+        y = np.linspace(0, 2, 3)
+        xi = np.linspace(0, 2, resolution)
+        yi = np.linspace(0, 2, resolution)
+        Xi, Yi = np.meshgrid(xi, yi)
+        temp = np.zeros((resolution, 3))
+        for j in range(3):
+            temp[:, j] = np.interp(yi, y, data[:, j])
+        Zi = np.zeros((resolution, resolution))
+        for i in range(resolution):
+            Zi[i, :] = np.interp(xi, x, temp[i, :])
+        return Xi, Yi, Zi
+
+# 创建画布
+fig = plt.figure(figsize=(18, 6))
+
+for idx, (data, title) in enumerate(policies):
+    ax = fig.add_subplot(1, 3, idx+1, projection='3d')
+    
+    Xi, Yi, Zi = interpolate_surface(data, resolution=50)
+    
+    surf = ax.plot_surface(Xi, Yi, Zi, cmap='RdYlGn',
+                           alpha=0.95, vmin=0, vmax=1,
+                           edgecolor='none')
+    
+    for i in range(3):
+        for j in range(3):
+            ax.text(j, i, data[i, j] + 0.06,
+                   f'{var_labels[i, j]}\n{data[i, j]:.2f}',
+                   fontsize=7, ha='center', va='bottom',
+                   color='black', fontweight='bold')
+    
+    ax.set_xticks([0, 1, 2])
+    ax.set_yticks([0, 1, 2])
+    ax.set_zlim(0, 1.05)
+    ax.set_zticks([0, 0.2, 0.4, 0.6, 0.8, 1.0])
+    
+    ax.set_xticklabels(['一', '二', '三'], fontsize=8)
+    ax.set_yticklabels(['一', '二', '三'], fontsize=8)
+    ax.set_zticklabels(['0', '0.2', '0.4', '0.6', '0.8', '1.0'], fontsize=7)
+    
+    ax.set_xlabel('列', fontsize=9, labelpad=10)
+    ax.set_ylabel('行', fontsize=9, labelpad=10)
+    ax.set_zlabel('得分', fontsize=9, labelpad=10)
+    
+    ax.view_init(elev=25, azim=-45)
+    ax.set_title(title, fontsize=12, fontweight='bold', pad=15)
+
+fig.suptitle('三县代表性政策PMC曲面图对比', fontsize=14, fontweight='bold', y=0.98)
+
+cbar_ax = fig.add_axes([0.92, 0.15, 0.01, 0.7])
+cbar = fig.colorbar(surf, cax=cbar_ax, shrink=0.6)
+cbar.set_label('得分', fontsize=10)
+
+plt.tight_layout(rect=[0, 0, 0.9, 1])
+plt.savefig('PMC曲面图对比.png', dpi=300, bbox_inches='tight', facecolor='white')
+print("图像已保存为 'PMC曲面图对比.png'")
+plt.show()
